@@ -1,0 +1,26 @@
+{
+  "name": "focusflow",
+  "version": "1.0.0",
+  "description": "FocusFlow - Complete Proctoring System",
+  "scripts": {
+    "install-all": "cd backend && npm install && cd ../client && npm install",
+    "start-backend": "cd backend && npm start",
+    "start-client": "cd client && npm start",
+    "start": "concurrently \"npm run start-backend\" \"npm run start-client\"",
+    "dev": "concurrently \"cd backend && npm run dev\" \"cd client && npm start\"",
+    "start-mobile": "cd mobile && npx expo start"
+  },
+  "keywords": [
+    "proctoring",
+    "exam",
+    "monitoring"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}

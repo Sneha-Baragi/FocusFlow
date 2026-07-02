@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceLock Real-Time AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&family=JetBrains+Mono:wght@400;700&display=swap');
+
+        :root {
+            --bg: #030712;
+            --primary: #6366f1;
+            --accent: #10b981;
+            --error: #f43f5e;
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: var(--bg);
+            color: #f8fafc;
+            overflow: hidden;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .glow-indigo {
+            box-shadow: 0 0 30px rgba(99, 102, 241, 0.2);
+        }
+
+        .glow-emerald {
+            box-shadow: 0 0 40px rgba(16, 185, 129, 0.3);
+        }
+
+        .viz-bar {
+            transition: height 0.08s ease;
+            filter: drop-shadow(0 0 5px rgba(99, 102, 241, 0.5));
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.95);
+                opacity: 0.5;
+            }
+
+            50% {
+                transform: scale(1.05);
+                opacity: 0.2;
+            }
+
+            100% {
+                transform: scale(0.95);
+                opacity: 0.5;
+            }
+        }
+
+        .pulse-active {
+            animation: pulse-ring 2s infinite ease-in-out;
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #818cf8 0%, #c084fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+
+<body class="h-screen w-screen flex flex-col items-center justify-between p-6 md:p-12">
+
+    <!-- Header Section -->
+    <div class="w-full max-w-5xl flex justify-between items-start">
+        <div>
+            <h1 class="text-3xl font-bold tracking-tighter gradient-text uppercase italic">
+                VoiceLock <span class="text-white not-italic">AI</span>
+            </h1>
+            <p class="text-[10px] font-bold uppercase tracking-[0.4em] text-slate-500 mt-1">Real-Time Biometric Security
+            </p>
+        </div>
+        <div class="flex flex-col items-end gap-2">
+            <div id="statusBadge"
+                class="flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                <div id="statusDot" class="w-2 h-2 rounded-full bg-slate-600"></div>
+                <span id="statusText">System Idle</span>
+            </div>
+            <button onclick="resetSystem()"
+                class="text-[9px] uppercase font-bold text-slate-600 hover:text-rose-400 transition-colors tracking-widest">Purge
+                Biometric Data</button>
+        </div>
+    </div>
+
+    <!-- Main Recognition Display -->
+    <div class="relative flex flex-col items-center justify-center w-full max-w-2xl">
+
+        <!-- Animated Ring -->
+        <div id="mainRing"
+            class="relative w-72 h-72 md:w-80 md:h-80 rounded-full border border-slate-800 flex items-center justify-center transition-all duration-700 ease-in-out">
+            <div id="pulseCircle" class="absolute inset-0 rounded-full border-4 border-indigo-500/20 opacity-0"></div>
+
+            <!-- Inner Orb -->
+            <div id="innerOrb"
+                class="w-56 h-56 md:w-64 md:h-64 rounded-full bg-slate-900/40 backdrop-blur-2xl border border-slate-700 flex flex-col items-center justify-center shadow-2xl transition-all duration-500">
+                <div id="matchValue" class="text-6xl font-bold italic tracking-tighter mono">00%</div>
+                <div id="matchLabel" class="text-[10px] font-bold uppercase tracking-[0.3em] text-slate-500 mt-2">No
+                    Voice Detected</div>
+            </div>
+
+            <!-- SVG Progress Overlay -->
+            <svg class="absolute inset-0 w-full h-full -rotate-90 pointer-events-none overflow-visible">
+                <circle id="scorePath" cx="50%" cy="50%" r="48%" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-dasharray="1000" stroke-dashoffset="1000"
+                    class="text-indigo-500 transition-all duration-300" />
+            </svg>
+        </div>
+
+        <!-- Real-time Visualizer -->
+        <div id="visualizer" class="w-full flex items-end justify-center gap-1 h-16 mt-16 opacity-40">
+            <!-- Bars generated via JS -->
+        </div>
+    </div>
+
+    <!-- Controls Container -->
+    <div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-6 pb-4">
+
+        <!-- Left: Enrollment -->
+        <div class="bg-slate-900/30 border border-slate-800 p-6 rounded-3xl flex flex-col gap-4">
+            <div class="flex justify-between items-center mb-2">
+                <h3 class="text-xs font-bold uppercase tracking-widest text-slate-400">Enrollment Data</h3>
+                <span id="enrollProgress" class="mono text-xs text-indigo-400">0/10</span>
+            </div>
+            <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden mb-4">
+                <div id="progressBar" class="h-full bg-indigo-500 w-0 transition-all duration-500"></div>
+            </div>
+            <button id="enrollBtn"
+                class="w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold uppercase text-xs tracking-widest transition-all active:scale-95 shadow-lg shadow-indigo-500/20">
+                Capture Voice Profile
+            </button>
+            <p class="text-[10px] text-slate-500 text-center italic">Hold to capture unique vocal frequency spikes</p>
+        </div>
+
+        <!-- Right: Real-time Testing -->
+        <div class="bg-slate-900/30 border border-slate-800 p-6 rounded-3xl flex flex-col gap-4">
+            <div class="flex justify-between items-center mb-2">
+                <h3 class="text-xs font-bold uppercase tracking-widest text-slate-400">AI Monitor</h3>
+                <span class="mono text-[10px] text-slate-600 italic">Continuous Verification</span>
+            </div>
+            <button id="testBtn" disabled
+                class="w-full py-4 rounded-2xl bg-slate-800 text-slate-600 cursor-not-allowed font-bold uppercase text-xs tracking-widest transition-all">
+                System Not Trained
+            </button>
+            <div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-black/40 border border-slate-800">
+                <div class="flex-1">
+                    <div class="text-[9px] uppercase text-slate-500 font-bold mb-1">Sensitivity Threshold</div>
+                    <input type="range" id="threshold" min="70" max="95" value="85"
+                        class="w-full accent-indigo-500 h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <span id="thresholdVal" class="mono text-xs text-slate-400">85%</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Core Audio Constants ---
+        let audioCtx, analyser, dataArray, stream;
+        let samples = JSON.parse(localStorage.getItem('vlock_ai_profile')) || [];
+        let isTesting = false;
+
+        const FFT_SIZE = 1024;
+        const PROFILE_SIZE = 10;
+
+        // --- UI Selectors ---
+        const enrollBtn = document.getElementById('enrollBtn');
+        const testBtn = document.getElementById('testBtn');
+        const statusText = document.getElementById('statusText');
+        const statusDot = document.getElementById('statusDot');
+        const matchValue = document.getElementById('matchValue');
+        const matchLabel = document.getElementById('matchLabel');
+        const mainRing = document.getElementById('mainRing');
+        const scorePath = document.getElementById('scorePath');
+        const progressBar = document.getElementById('progressBar');
+        const enrollProgress = document.getElementById('enrollProgress');
+        const innerOrb = document.getElementById('innerOrb');
+        const pulseCircle = document.getElementById('pulseCircle');
+
+        // Create Visualizer Bars
+        const vizContainer = document.getElementById('visualizer');
+        for (let i = 0; i < 60; i++) {
+            const bar = document.createElement('div');
+            bar.className = 'viz-bar w-1 bg-slate-800 rounded-full';
+            vizContainer.appendChild(bar);
+        }
+        const bars = document.querySelectorAll('.viz-bar');
+
+        // --- Logic Functions ---
+
+        async function initAudio() {
+            if (audioCtx) return;
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const source = audioCtx.createMediaStreamSource(stream);
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = FFT_SIZE;
+                source.connect(analyser);
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+                statusText.innerText = "Engine Active";
+                statusDot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+                requestAnimationFrame(loop);
+            } catch (err) {
+                alert("Microphone access denied. Check browser permissions.");
+            }
+        }
+
+        // Feature Extraction: Neural Spectral Fingerprinting
+        function getVoiceVector() {
+            analyser.getByteFrequencyData(dataArray);
+            // Focus on 80Hz - 3.5kHz range (bins approx 4 to 80 for 1024 FFT @ 44.1k)
+            const subset = Array.from(dataArray.slice(4, 84));
+            const sum = subset.reduce((a, b) => a + b, 0);
+            if (sum < 500) return null; // Noise threshold
+
+            // Normalize vector
+            const magnitude = Math.sqrt(subset.reduce((a, b) => a + b * b, 0));
+            return subset.map(v => v / (magnitude || 1));
+        }
+
+        // Cosine Similarity Algorithm
+        function calculateSimilarity(v1, v2) {
+            let dot = 0;
+            for (let i = 0; i < v1.length; i++) dot += v1[i] * v2[i];
+            return dot;
+        }
+
+        function loop() {
+            analyser.getByteFrequencyData(dataArray);
+
+            // Update visualizer
+            bars.forEach((bar, i) => {
+                const val = dataArray[i * 2] || 0;
+                bar.style.height = `${(val / 255) * 100}%`;
+                bar.style.backgroundColor = val > 140 ? '#818cf8' : '#1e293b';
+            });
+
+            if (isTesting) {
+                const liveVector = getVoiceVector();
+                const threshold = document.getElementById('threshold').value / 100;
+
+                if (liveVector) {
+                    let bestScore = 0;
+                    samples.forEach(s => {
+                        const score = calculateSimilarity(liveVector, s);
+                        if (score > bestScore) bestScore = score;
+                    });
+
+                    const displayScore = Math.round(bestScore * 100);
+                    matchValue.innerText = `${displayScore}%`;
+
+                    const dashLen = 1000;
+                    scorePath.style.strokeDashoffset = dashLen - (dashLen * bestScore);
+
+                    if (bestScore >= threshold) {
+                        matchLabel.innerText = "Identity Verified";
+                        matchLabel.className = "text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-400 mt-2";
+                        mainRing.className = "relative w-72 h-72 md:w-80 md:h-80 rounded-full border border-emerald-500/50 flex items-center justify-center glow-emerald transition-all duration-300";
+                        innerOrb.style.borderColor = "#10b981";
+                        pulseCircle.className = "absolute inset-0 rounded-full border-4 border-emerald-500 opacity-20 pulse-active";
+                    } else {
+                        matchLabel.innerText = "Unknown Signature";
+                        matchLabel.className = "text-[10px] font-bold uppercase tracking-[0.3em] text-rose-500 mt-2";
+                        mainRing.className = "relative w-72 h-72 md:w-80 md:h-80 rounded-full border border-rose-500/30 flex items-center justify-center transition-all duration-300";
+                        innerOrb.style.borderColor = "#f43f5e";
+                        pulseCircle.className = "absolute inset-0 rounded-full border-4 border-rose-500/20 opacity-0";
+                    }
+                } else {
+                    matchLabel.innerText = "Scanning Silence...";
+                    matchLabel.className = "text-[10px] font-bold uppercase tracking-[0.3em] text-slate-600 mt-2";
+                    mainRing.className = "relative w-72 h-72 md:w-80 md:h-80 rounded-full border border-slate-800 flex items-center justify-center transition-all duration-700";
+                    innerOrb.style.borderColor = "#334155";
+                    pulseCircle.className = "absolute inset-0 rounded-full border-4 border-indigo-500/20 opacity-0";
+                }
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        // --- Button Handlers ---
+
+        enrollBtn.addEventListener('click', async () => {
+            await initAudio();
+            if (samples.length >= PROFILE_SIZE) return;
+
+            const vector = getVoiceVector();
+            if (!vector) {
+                statusText.innerText = "Silence Detected";
+                return;
+            }
+
+            samples.push(vector);
+            localStorage.setItem('vlock_ai_profile', JSON.stringify(samples));
+
+            updateEnrollmentUI();
+
+            if (samples.length >= PROFILE_SIZE) {
+                statusText.innerText = "Profile Locked";
+                statusDot.className = "w-2 h-2 rounded-full bg-indigo-500";
+            }
+        });
+
+        testBtn.addEventListener('click', () => {
+            isTesting = !isTesting;
+            testBtn.innerText = isTesting ? "Monitor Active" : "Start Monitoring";
+            testBtn.classList.toggle('bg-emerald-600', isTesting);
+            testBtn.classList.toggle('text-white', isTesting);
+
+            if (!isTesting) {
+                matchValue.innerText = "00%";
+                matchLabel.innerText = "Monitor Paused";
+                scorePath.style.strokeDashoffset = 1000;
+            }
+        });
+
+        document.getElementById('threshold').addEventListener('input', (e) => {
+            document.getElementById('thresholdVal').innerText = e.target.value + "%";
+        });
+
+        function updateEnrollmentUI() {
+            const count = samples.length;
+            enrollProgress.innerText = `${count}/${PROFILE_SIZE}`;
+            progressBar.style.width = `${(count / PROFILE_SIZE) * 100}%`;
+
+            if (count >= PROFILE_SIZE) {
+                testBtn.disabled = false;
+                testBtn.innerText = "Start Monitoring";
+                testBtn.className = "w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold uppercase text-xs tracking-widest transition-all active:scale-95 shadow-lg shadow-indigo-500/20";
+                enrollBtn.disabled = true;
+                enrollBtn.className = "w-full py-4 rounded-2xl bg-slate-900 border border-slate-800 text-slate-600 font-bold uppercase text-xs tracking-widest cursor-not-allowed";
+                enrollBtn.innerText = "Profile Complete";
+            }
+        }
+
+        function resetSystem() {
+            localStorage.removeItem('vlock_ai_profile');
+            location.reload();
+        }
+
+        // Check for existing profile on load
+        if (samples.length >= PROFILE_SIZE) {
+            updateEnrollmentUI();
+        }
+
+    </script>
+</body>
+
+</html>

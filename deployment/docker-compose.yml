@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "5000:5000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/focusflow
+      - JWT_SECRET=dev_secret
+    depends_on:
+      - mongo
+    networks:
+      - focus-net
+
+  client:
+    build: ./client
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./client/src:/app/src
+    networks:
+      - focus-net
+
+  ai-service:
+    build: ./ai
+    ports:
+      - "5001:5001"
+    networks:
+      - focus-net
+
+  mongo:
+    image: mongo:latest
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - focus-net
+
+networks:
+  focus-net:
+    driver: bridge
+
+volumes:
+  mongo_data:
